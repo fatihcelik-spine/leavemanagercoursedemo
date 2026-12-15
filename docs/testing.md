@@ -1,6 +1,7 @@
 # Testing
 
-> **Template — filled during bootstrap.**
+> Bootstrap kararlarıdır (2026-12-15). Aşağıdaki genel kurallar ANEW çekirdeğidir; projeye özgü olanlar
+> "Frameworks & layout" ve "What must be tested" bölümlerindedir.
 
 ## The contract
 - Every acceptance criterion maps to at least one test (criterion ↔ test map lives in the plan).
@@ -8,11 +9,39 @@
 - The whole suite runs inside `scripts/check` — one command, everywhere.
 
 ## Frameworks & layout
-<!-- Test framework(s), where tests live, naming pattern. -->
+| Katman | Araç | Proje | Profil |
+|---|---|---|---|
+| Birim | xUnit | `tests/LeaveManager.Domain.Tests` | `[fast]` |
+| Bileşen (UI) | xUnit + bUnit | `tests/LeaveManager.Web.Tests` | `[fast]` |
+| Entegrasyon (API) | xUnit + `WebApplicationFactory` | `tests/LeaveManager.Api.Tests` | yalnızca full |
+| e2e | **yok** (bilinçli karar) | — | — |
+
+- Assertion: xUnit'in kendi `Assert`'i (FluentAssertions kullanılmaz — ticari lisans).
+- Test adları: `Method_Scenario_ExpectedResult` (`docs/conventions.md` "Naming").
+- **Fast/full ayrımı etiketle (selector):** entegrasyon testleri `[Trait("Category", "Integration")]`
+  taşır. Fast adım `--filter "Category!=Integration"`, full-only adım `--filter "Category=Integration"`
+  çalıştırır; böylece "fast ∪ geri kalan = tüm testler" yapı gereği sağlanır (Two speeds, kural 4).
+- **Determinizm (bu stack'te nasıl):**
+  - Saat: uygulama "şimdi"yi yalnızca `TimeProvider`'dan alır; testler `FakeTimeProvider`
+    (`Microsoft.Extensions.TimeProvider.Testing`) ile sabit bir tarih verir.
+  - Kültür: domain/API testleri `CultureInfo.InvariantCulture`; bUnit testleri `tr-TR` sabitler.
+  - Veri: her test kendi in-memory SQLite bağlantısını açar (`DataSource=:memory:`), şemayı oluşturur,
+    test bitince bağlantıyı kapatır — veri bir sonraki çalıştırmaya geçmez (Resource hygiene, kural 5).
+  - Animasyon: Blazor arayüzünde CSS animasyonu/geçişi yok; bUnit tarayıcı çalıştırmaz.
+  - Dış servis yok; olursa test'te stub'lanır.
+- **UI ekran görüntüleri** (Evidence for UI criteria): VERIFY sırasında agent, repo ve check dışında geçici
+  bir klasörde headless Playwright for .NET ile alır; uygulama deterministik modda ve seed verisiyle çalışır.
 
 ## What must be tested
-<!-- e.g. every business rule (BR-n), every boundary/forbidden dependency; the e2e journeys and
-     budget, if the project has e2e at all (Test layers). -->
+- **Her iş kuralı (BR-1…BR-9)** en az bir domain birim testiyle, sınır değerleriyle birlikte: bakiye tam
+  sıfıra iner, tek günlük izin, hafta sonuna denk gelen başlangıç/bitiş, yıl sınırı, bir gün ortak olan çakışma.
+- **Her durum geçişi**, izinli olanlar ve izinsiz olanlar (`docs/domain.md` "Key domain invariants").
+- **Hassas alan — Kimlik ve yetki:** her yetki kuralı API seviyesinde: kimliksiz → 401, başka ekibin
+  yöneticisi onaylar → 403, kendi talebini onaylama → 403, başkasının talebini/bakiyesini okuma → 404.
+- Her endpoint'in hata yanıtının ProblemDetails biçiminde olduğu ve iç detay sızdırmadığı.
+- Her UI kabul kriteri için spec'in "User experience" bölümündeki durumlar (boş, yükleniyor, hata,
+  başarı, yetkisiz) bUnit ile.
+- **e2e:** yok; bütçe 0 yolculuk. Eklenmesi bir spec ve bütçe kararı ister.
 
 ## Test layers
 1. **The cheapest test that proves the criterion.** Unit first, then component or integration
