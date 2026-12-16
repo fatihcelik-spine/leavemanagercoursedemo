@@ -27,6 +27,9 @@
   - Kültür: domain/API testleri `CultureInfo.InvariantCulture`; bUnit testleri `tr-TR` sabitler.
   - Veri: her test kendi in-memory SQLite bağlantısını açar (`DataSource=:memory:`), şemayı oluşturur,
     test bitince bağlantıyı kapatır — veri bir sonraki çalıştırmaya geçmez (Resource hygiene, kural 5).
+    İstisna: veritabanına bağlantı denemesini kanıtlayan testler (in-memory'de `CanConnectAsync` hiçbir şey
+    denemez) kendi geçici dosya veritabanını kullanır ve test sonunda `-wal`/`-shm` dosyalarıyla birlikte
+    siler — from spec 0001 (plan A-1).
   - Animasyon: Blazor arayüzünde CSS animasyonu/geçişi yok; bUnit tarayıcı çalıştırmaz.
   - Dış servis yok; olursa test'te stub'lanır.
 - **UI ekran görüntüleri** (Evidence for UI criteria): VERIFY sırasında agent, repo ve check dışında geçici
