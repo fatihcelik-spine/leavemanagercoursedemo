@@ -14,3 +14,8 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: <the reviewer's action> — Deferred by: <name, or auto>, <YYYY-MM-DD>, <why>
   A decision deferred at bootstrap (its REPORT) uses Source: bootstrap <YYYY-MM-DD>.
 -->
+
+- **B-1** — `scripts/selftest` "sh portability" bölümü sabit bir script listesi kullanıyor; listeye eklenmeyen yeni bir `#!/bin/sh` script'i guard dışında kalır — Source: fix 20261216, review round 1 (`scripts/selftest:25`) — Severity: Low
+  — Recommendation: listeyi `scripts/*` içinde ilk satırı `#!/bin/sh` olan dosyaları seçen bir döngüyle değiştir — Deferred by: auto, 2026-12-16, bugünkü hata tam kapsanıyor ve listede eksik script yok
+- **B-2** — `docs/conventions.md` "Known traps" bölümünde bash 3.2 tuzağı yok — Source: fix 20261216, review round 1 (`docs/conventions.md:58-63`) — Severity: Info
+  — Recommendation: satır ekle: "`$( … )` içindeki `case` kalıpları macOS `/bin/sh` (bash 3.2) altında ayrıştırılamaz — kalıplara baş parantez ver: `(pat) … ;;` — from fix 20261216" — Deferred by: auto, 2026-12-16, fix diff'i dar kalsın
