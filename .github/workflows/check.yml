@@ -7,7 +7,12 @@ on:
 
 jobs:
   doctor:
-    runs-on: ubuntu-latest
+    # macOS too: its /bin/sh is bash 3.2, which parses less than dash (fix 20261216); the
+    # selftest's "sh portability" section guards it only where that shell runs.
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:

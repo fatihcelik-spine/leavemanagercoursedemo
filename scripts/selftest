@@ -19,6 +19,14 @@ exits()  { [ "$rc" -eq "$1" ]; report $? "$2 (exit $1)"; }
 has()    { printf '%s\n' "$out" | grep -qF -- "$1"; report $? "$2"; }
 hasnt()  { if printf '%s\n' "$out" | grep -qF -- "$1"; then report 1 "$2"; else report 0 "$2"; fi; }
 
+# --- every script parses under this machine's sh (fix 20261216: macOS /bin/sh is bash 3.2, which
+# cannot parse `case … in pat) ;;` inside $( … ) — check and doctor failed before running a line) ---
+echo "== sh portability =="
+for f in adopt check doctor gate init number residue selftest status upgrade; do
+  run sh -n "$ROOT/scripts/$f"
+  exits 0 "scripts/$f parses under sh ($(sh -c 'echo ${BASH_VERSION:-not bash}'))"
+done
+
 # --- scripts/check: a bare copy of the script with a conf per scenario ---
 C="$TMP/check"
 mkdir -p "$C/scripts"
