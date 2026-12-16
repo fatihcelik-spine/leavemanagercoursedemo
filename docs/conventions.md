@@ -61,6 +61,7 @@
 - SQLite, `DateTimeOffset` üzerinde `ORDER BY`/karşılaştırma çeviremez — bu alanları value converter ile UTC ticks/`DateTime` olarak sakla ya da sıralamayı `DateOnly` alanlarla yap — from bootstrap 2026-12-15
 - Blazor WASM tarayıcının kültürünü alır; tarih biçimi makineye göre değişir — kültürü uygulama başlangıcında açıkça `tr-TR` yap, bUnit testlerinde sabitle — from bootstrap 2026-12-15
 - `end.DayNumber - start.DayNumber` takvim günü sayar ve bitişi dahil etmez — izin süresini her zaman domain'deki tek iş günü fonksiyonundan al (BR-1) — from bootstrap 2026-12-15
+- `dotnet` çıktısı makinenin diline göre yerelleşir; çıktıda İngilizce bir ifade arayan bir adım Türkçe SDK'da hiç eşleşmez ve sessizce geçer — böyle adımda `DOTNET_CLI_UI_LANGUAGE=en` ver — from plan 0001 (BUILD)
 
 ## Enforced by tooling
 - Derleme: `Nullable` + `TreatWarningsAsErrors` (tüm uyarılar hata).
@@ -68,4 +69,4 @@
 - Mimari yasaklar 1–3 (`docs/architecture.md`): proje referanslarıyla — ihlal derlemeyi kırar.
 - Saat API yasağı: `Microsoft.CodeAnalysis.BannedApiAnalyzers` + `BannedSymbols.txt`.
 - Bilinen açıklı paket: `dotnet list package --vulnerable --include-transitive` (full profil).
-*(Bu araçların hepsi walking skeleton ile devreye girer; o zamana kadar bu liste plandır.)*
+*(Spec 0001 — walking skeleton — ile devreye girdi; `scripts/check.conf`.)*

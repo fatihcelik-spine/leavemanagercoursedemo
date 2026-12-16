@@ -30,6 +30,9 @@ Her feature kendi endpoint'lerini, isteklerini ve sorgularını içerir.
 
 ## Communication rules
 - `Web` → `Api`: yalnızca HTTP (JSON), tipler `Contracts`'tan. Başka kanal yok.
+- `Web` bağımsız bir Blazor WebAssembly uygulamasıdır (kendi sunucusunda); `Api` onu barındırmaz — bu bir
+  `Api → Web` referansı isterdi. Tarayıcıdan çağrıya `Api` yalnızca yapılandırılan kökenlere CORS ile izin verir
+  (`Cors:AllowedOrigins`) — from spec 0001.
 - `Api` → `Domain`: doğrudan metot çağrısı. Domain metotları `Result`/`Result<T>` döndürür;
   `Api` bunu ProblemDetails'e çevirir (`docs/conventions.md` "Error handling").
 - Feature'lar arası: ortak davranış `Domain`'e taşınır; bir feature diğerinin iç tiplerini çağırmaz.

@@ -245,3 +245,15 @@ Everything is plain Markdown and POSIX shell — edit, don't fork the philosophy
 ## License
 
 MIT
+
+## LeaveManager — yerelde çalıştırma
+
+Gereken tek şey .NET 10 SDK'dır (`global.json`). Uygulama iki süreçtir: API ve tarayıcıda çalışan
+Blazor WebAssembly istemcisi (`docs/architecture.md`, Communication rules).
+
+```sh
+dotnet run --project src/LeaveManager.Api   # http://localhost:5080 — ilk açılışta veritabanını migration'lardan oluşturur
+dotnet run --project src/LeaveManager.Web   # http://localhost:5090 — ana sayfa sistem durumunu gösterir
+```
+
+Doğrulama tek komuttur: `./scripts/check` (full) veya `./scripts/check --fast`.
