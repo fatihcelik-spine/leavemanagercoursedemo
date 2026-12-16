@@ -184,6 +184,19 @@ kill "$WATCH" $(cat "$TMP/foreign.pid" 2>/dev/null) 2>/dev/null
 exits 0 "residue: a process from outside check does not fail it"; has "RESIDUE CLEAN (full, 2 runs)" "… the verdict is clean"
 if printf '%s\n' "$out" | grep '^  not from check  ' | grep -F "$FOREIGN_MARK" | grep -qF '(parent '; then report 0 "… and it is listed as not from check, with its parent"
 else report 1 "… and it is listed as not from check, with its parent"; fi
+# fix 20261216-2: an OS service started during the run is handed to init (launchd on macOS) like
+# a detached daemon of check's own — here a watcher outside check starts one and detaches it. It
+# is not check's: macOS starts such services at any time (mdworker_shared, intents_helper), so
+# counting it made the residue test flaky there.
+GO2="$TMP/go2"; DETACHED_MARK=anew-residue-detached-$$
+( while [ ! -f "$GO2" ]; do sleep 1; done; ( sh -c "$LIVE" "$DETACHED_MARK" "$TMP/detached.pid" & ) ) &
+WATCH=$!
+conf "unit: touch '$GO2' && sleep 3"
+residue
+kill "$WATCH" $(cat "$TMP/detached.pid" 2>/dev/null) 2>/dev/null
+exits 0 "residue: a process outside check starts and detaches is not check's"
+if printf '%s\n' "$out" | grep '^  not from check  ' | grep -qF "$DETACHED_MARK"; then report 0 "… it is listed as not from check"
+else report 1 "… it is listed as not from check"; fi
 # The POSIX path on any machine: a fake uname and ps (pid, ppid, args). After the baseline, a
 # kernel thread appears (never a survivor) and, on request, a zombie (always one), a process whose
 # parent is a live baseline process (not from check), and orphans: one handed to init, one whose
