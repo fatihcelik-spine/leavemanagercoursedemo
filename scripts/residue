@@ -45,10 +45,11 @@ fi
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/anew-residue.XXXXXX") || { echo "residue: mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
-# --- measure <file>: "pid<TAB>ppid<TAB>id<TAB>since<TAB>name<TAB>command" per process into
+# --- measure <file>: "pid<TAB>ppid<TAB>id<TAB>since<TAB>name<TAB>command<TAB>group" per process into
 # <file>, available MB into $mem. Windows only (a PID can be reused there while its old children
 # still name it as parent): id = creation time, part of the process's identity in every snapshot;
 # since = the same time for the reuse check, left empty where the parent id came from MSYS.
+# group = the process group, macOS only (attribute, below); empty elsewhere. Always the last field.
 # The measuring processes themselves are left out.
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) os=windows ;; Darwin) os=darwin ;; *) os=posix ;; esac
 measure() {
@@ -77,7 +78,7 @@ measure() {
       $1 == "MEM" { next }
       { since = $3 }
       ($1 in msys) && par[msys[$1]] > 1 { p = par[msys[$1]]; $2 = (p in win) ? win[p] : "msys:" p; since = "" }
-      { print $1, $2, $3, since, $4, $5 }' "$TMP/msys" "$TMP/raw" > "$1"
+      { print $1, $2, $3, since, $4, $5, "" }' "$TMP/msys" "$TMP/raw" > "$1"
   else
     if [ "$os" = darwin ]; then
       command -v vm_stat >/dev/null 2>&1 &&
@@ -88,11 +89,17 @@ measure() {
     fi
     # Kernel threads ("[kworker/0:1]" on Linux) come and go with no user-space step behind them:
     # a bare bracketed name is one and is left out. A zombie ("[x] <defunct>") still counts.
-    ps -e -o pid= -o ppid= -o args= > "$TMP/raw" || return 1
-    awk '{ pid = $1; ppid = $2; sub(/^[ \t]*[0-9]+[ \t]+[0-9]+[ \t]*/, "")
-           if ($0 ~ /^ps -e -o pid= -o ppid= -o args=/ || $0 ~ /^\[[^]]*\]$/) next
+    if [ "$os" = darwin ]; then
+      ps -e -o pid= -o ppid= -o pgid= -o args= > "$TMP/raw" || return 1
+    else
+      ps -e -o pid= -o ppid= -o args= > "$TMP/raw" || return 1
+    fi
+    awk -v os="$os" '{ pid = $1; ppid = $2; grp = ""
+           if (os == "darwin") { grp = $3; sub(/^[ \t]*[0-9]+[ \t]+[0-9]+[ \t]+[0-9]+[ \t]*/, "") }
+           else sub(/^[ \t]*[0-9]+[ \t]+[0-9]+[ \t]*/, "")
+           if ($0 ~ /^ps -e -o pid= -o ppid= (-o pgid= )?-o args=/ || $0 ~ /^\[[^]]*\]$/) next
            name = $1; sub(/.*\//, "", name)
-           print pid "\t" ppid "\t\t\t" name "\t" $0 }' "$TMP/raw" > "$1"
+           print pid "\t" ppid "\t\t\t" name "\t" $0 "\t" grp }' "$TMP/raw" > "$1"
   fi
   case "$mem" in *[!0-9]*) mem= ;; esac
   [ -s "$1" ]
@@ -107,8 +114,11 @@ alive() { awk -F'\t' 'NR == FNR { now[$1 FS $3] = 1; next } (($1 FS $3) in now)'
 # this test's own ancestors → not from check (another session, an OS service). A parent that is
 # gone (on Windows: or younger than its child, a reused pid) → orphaned, check's: a daemon detaches
 # exactly so. On POSIX an orphan is handed to init or a subreaper, both ancestors of this test, so
-# a parent among them → check's too (Windows never reparents and has no such rule). A new live
-# parent → one level up. A chain too long or circular → check's (fail closed).
+# a parent among them → check's too (Windows never reparents and has no such rule). Except on
+# macOS (fix 20261216-2): there launchd starts its services at any time, each the leader of its own
+# process group, while what check leaves behind keeps check's group — so a launchd orphan that
+# leads its own group → not from check (only a step that setsid-detaches looks so; Linux still
+# catches that). A new live parent → one level up. A chain too long or circular → check's (fail closed).
 # Prints "C" (check's) or "F" (not from check), then pid, parent label and command, tab-separated.
 ancestry() {
   [ "$os" = windows ] && return 0
@@ -122,16 +132,16 @@ attribute() {
     # (string compare, exact) — the pid was reused, the real parent is gone.
     function younger(p, cs) { return os == "windows" && id[p] != "" && cs != "" && (id[p] "") > (cs "") }
     FILENAME == ARGV[1] { base[$1 FS $3] = 1; next }
-    FILENAME == ARGV[2] { pp[$1] = $2; id[$1] = $3; since[$1] = $4; nm[$1] = $5; there[$1] = 1; next }
+    FILENAME == ARGV[2] { pp[$1] = $2; id[$1] = $3; since[$1] = $4; nm[$1] = $5; grp[$1] = $NF; there[$1] = 1; next }
     {
       label = (($2 in there) && !younger($2, $4)) ? $2 " " nm[$2] : $2 " gone"
-      p = $2; cs = $4; verdict = "C"
+      c = $1; p = $2; cs = $4; verdict = "C"
       for (d = 0; d < 64; d++) {
-        if (os != "windows" && (p in isanc)) break
+        if (os != "windows" && (p in isanc)) { if (os == "darwin" && grp[c] == c) verdict = "F"; break }
         if (!(p in there)) break
         if (younger(p, cs)) break
         if ((p FS id[p]) in base) { verdict = "F"; break }
-        cs = since[p]; p = pp[p]
+        cs = since[p]; c = p; p = pp[p]
       }
       printf "%s\t%s\t%s\t%s\n", verdict, $1, label, $6
     }' "$1" "$2" "$3"

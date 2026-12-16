@@ -15,11 +15,9 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   A decision deferred at bootstrap (its REPORT) uses Source: bootstrap <YYYY-MM-DD>.
 -->
 
-- **B-1** — `scripts/selftest` "sh portability" bölümü sabit bir script listesi kullanıyor; listeye eklenmeyen yeni bir `#!/bin/sh` script'i guard dışında kalır — Source: fix 20261216, review round 1 (`scripts/selftest:25`) — Severity: Low
-  — Recommendation: listeyi `scripts/*` içinde ilk satırı `#!/bin/sh` olan dosyaları seçen bir döngüyle değiştir — Deferred by: auto, 2026-12-16, bugünkü hata tam kapsanıyor ve listede eksik script yok
 - **B-2** — `docs/conventions.md` "Known traps" bölümünde bash 3.2 tuzağı yok — Source: fix 20261216, review round 1 (`docs/conventions.md:58-63`) — Severity: Info
   — Recommendation: satır ekle: "`$( … )` içindeki `case` kalıpları macOS `/bin/sh` (bash 3.2) altında ayrıştırılamaz — kalıplara baş parantez ver: `(pat) … ;;` — from fix 20261216" — Deferred by: auto, 2026-12-16, fix diff'i dar kalsın
-- **B-3** — macOS CI job'unda full selftest kapalı (`if: runner.os != 'macOS'`); residue düzeltmesi geldiğinde geri açılmazsa sessizce kapalı kalır — Source: fix 20261216, review round 2 (`.github/workflows/check.yml:24`) — Severity: Low
-  — Recommendation: residue fix'i (20261216-2) `if` satırlarını kaldırır ve macOS'ta full selftest'i yeşil gösterir; parse step'i (`check.yml:26-34`) B-1 ile birlikte kaldırılır ya da bilerek tutulur — Deferred by: auto, 2026-12-16, residue fix lane'inde kapanacak
-- **B-4** — macOS parse step'i `sh`'ı PATH'ten alıyor ve kabuk sürümünü log'a yazmıyor — Source: fix 20261216, review round 2 (`.github/workflows/check.yml:32`) — Severity: Info
-  — Recommendation: `/bin/sh -n` kullan, döngüden önce `/bin/sh -c 'echo "sh = ${BASH_VERSION:-not bash}"'` yaz — Deferred by: auto, 2026-12-16, davranış bugün doğru
+- **B-5** — darwin'de zincirin bir üst seviyesinde verilen "not from check" kararı (yeni servisin çocuğu, `c = p` yolu) test edilmiyor — Source: fix 20261216-2, review round 1 (`scripts/selftest:240-252`, `scripts/residue:144`) — Severity: Low
+  — Recommendation: fake ps fixture'a `4249 4248 4248` satırı ve bir `has` ekle — Deferred by: auto, 2026-12-16, kod elle izlendi ve doğru; kapsama boşluğu
+- **B-6** — macOS'ta residue'dan kaçış sınıfı dokümanın ima ettiğinden geniş olabilir: bir aracın kendi detached spawn'ı (ör. Playwright tarayıcıları, doğrulanmadı) ve launchd üzerinden başlatılanlar (`open -a`) da "not from check" sayılır — Source: fix 20261216-2, review round 2 (`docs/testing.md:134-135`, `scripts/residue:140`) — Severity: Low
+  — Recommendation: e2e/tarayıcı adımı check.conf'a girdiğinde macOS'ta pgid'sini doğrula; kaçış cümlesini buna göre genişlet — Deferred by: auto, 2026-12-16, bu yığında e2e ve Playwright yok
