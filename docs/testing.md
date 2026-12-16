@@ -129,7 +129,10 @@ A screenshot proves a criterion only against the spec's "User experience": every
    back; after each run, no process that check started is still alive. `./scripts/residue` runs
    it (`--fast` for the fast profile) and judges every new survivor by its parent chain:
    - an orphan (parent gone, or handed to init or a subreaper) is check's, named with its
-     command line;
+     command line — except on macOS, where an orphan handed to launchd that leads its own
+     process group is a launchd service (macOS starts them at any time) and not from check
+     (fix 20261216-2). What a step leaves running keeps check's group (the .NET build servers
+     do); only a step that setsid/setpgid-detaches escapes there;
    - a process under a live parent from before the first run (another session, an OS service)
      is listed as "not from check" with its parent and never fails the test, so no idle machine
      is needed. The known limit: work a step hands to a process that ran before the first run
