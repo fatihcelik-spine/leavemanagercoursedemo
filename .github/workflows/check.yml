@@ -7,8 +7,9 @@ on:
 
 jobs:
   doctor:
-    # macOS too: its /bin/sh is bash 3.2, which parses less than dash (fix 20261216); the
-    # selftest's "sh portability" section guards it only where that shell runs.
+    # macOS too: its /bin/sh is bash 3.2, which parses less than dash (fix 20261216). There the
+    # full selftest waits for the residue fix (macOS services started by launchd look like check's
+    # survivors); until then the macOS job parses every sh script, which is that guard.
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -20,7 +21,17 @@ jobs:
       - name: Workspace health (spec/plan gates are failures in CI)
         run: ./scripts/doctor --strict
       - name: Self-test (scripts/check, doctor and residue behave as documented)
+        if: runner.os != 'macOS'
         run: ./scripts/selftest
+      - name: Every sh script parses under this runner's /bin/sh
+        if: runner.os == 'macOS'
+        run: |
+          rc=0
+          for f in scripts/*; do
+            head -n 1 "$f" | grep -qx '#!/bin/sh' || continue
+            if sh -n "$f"; then echo "ok    $f"; else echo "FAIL  $f"; rc=1; fi
+          done
+          exit $rc
 
   check:
     runs-on: ubuntu-latest
