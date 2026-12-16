@@ -1,0 +1,26 @@
+@inject SystemStatusClient Client
+
+<section aria-labelledby="system-status-heading">
+    <h2 id="system-status-heading">Sistem durumu</h2>
+    <div role="status">
+        <p>@Message</p>
+        @if (_result is SystemStatusResult.Working working)
+        {
+            <p>Sürüm: @working.Version</p>
+        }
+    </div>
+</section>
+
+@code {
+    private SystemStatusResult? _result;
+
+    private string Message => _result switch
+    {
+        null => "Sistem durumu kontrol ediliyor…",
+        SystemStatusResult.Working => "Sistem çalışıyor — veritabanı erişilebilir.",
+        SystemStatusResult.DatabaseUnreachable => "Sunucu çalışıyor ancak veritabanına erişilemiyor.",
+        _ => "Sunucuya ulaşılamadı. Lütfen daha sonra tekrar deneyin.",
+    };
+
+    protected override async Task OnInitializedAsync() => _result = await Client.GetAsync();
+}

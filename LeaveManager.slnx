@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LeaveManager.Api/LeaveManager.Api.csproj" />
+    <Project Path="src/LeaveManager.Contracts/LeaveManager.Contracts.csproj" />
+    <Project Path="src/LeaveManager.Domain/LeaveManager.Domain.csproj" />
+    <Project Path="src/LeaveManager.Web/LeaveManager.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LeaveManager.Api.Tests/LeaveManager.Api.Tests.csproj" />
+    <Project Path="tests/LeaveManager.Domain.Tests/LeaveManager.Domain.Tests.csproj" />
+    <Project Path="tests/LeaveManager.Web.Tests/LeaveManager.Web.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- docs/architecture.md, forbidden dependency 3: references no project, holds no business logic. -->
+</Project>

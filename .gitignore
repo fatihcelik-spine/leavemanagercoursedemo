@@ -19,3 +19,10 @@ Thumbs.db
 extensions/vscode/node_modules/
 extensions/vscode/out/
 extensions/vscode/*.vsix
+
+# .NET build output and local databases (plan 0001)
+bin/
+obj/
+*.db
+*.db-wal
+*.db-shm
