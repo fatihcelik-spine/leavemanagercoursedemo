@@ -7,7 +7,12 @@ on:
 
 jobs:
   doctor:
-    runs-on: ubuntu-latest
+    # macOS too: its /bin/sh is bash 3.2, which parses less than dash (fix 20261216), and its
+    # launchd starts services during a run that residue must not count as check's (fix 20261216-2).
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:

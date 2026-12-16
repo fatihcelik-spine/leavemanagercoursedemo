@@ -19,6 +19,18 @@ exits()  { [ "$rc" -eq "$1" ]; report $? "$2 (exit $1)"; }
 has()    { printf '%s\n' "$out" | grep -qF -- "$1"; report $? "$2"; }
 hasnt()  { if printf '%s\n' "$out" | grep -qF -- "$1"; then report 1 "$2"; else report 0 "$2"; fi; }
 
+# --- every script parses under this machine's sh (fix 20261216: macOS /bin/sh is bash 3.2, which
+# cannot parse `case … in pat) ;;` inside $( … ) — check and doctor failed before running a line) ---
+echo "== sh portability =="
+n=0
+for f in "$ROOT"/scripts/*; do
+  head -n 1 "$f" | grep -qx '#!/bin/sh' || continue
+  n=$((n + 1))
+  run sh -n "$f"
+  exits 0 "scripts/${f##*/} parses under sh ($(sh -c 'echo ${BASH_VERSION:-not bash}'))"
+done
+if [ "$n" -ge 10 ]; then report 0 "every #!/bin/sh script is parsed ($n)"; else report 1 "every #!/bin/sh script is parsed (only $n)"; fi
+
 # --- scripts/check: a bare copy of the script with a conf per scenario ---
 C="$TMP/check"
 mkdir -p "$C/scripts"
@@ -182,16 +194,22 @@ else report 1 "… and it is listed as not from check, with its parent"; fi
 # parent is a new process whose own parent is gone (both check's).
 mkdir -p "$TMP/fakeps"
 printf '#!/bin/sh\necho Linux\n' > "$TMP/fakeps/uname"
+# Each line is pid, ppid, pgid, args; the pgid column is printed only when asked for (macOS).
+# On request (fix 20261216-2): a service launchd/init starts meanwhile, leader of its own group.
 cat > "$TMP/fakeps/ps" <<'EOF2'
 #!/bin/sh
 n=$(($(cat "$PSCOUNT" 2>/dev/null || echo 0) + 1)); echo "$n" > "$PSCOUNT"
-echo "    1     0 /sbin/init"
-echo "  100     1 /usr/bin/anew-other-session"
+pg=0; case "$*" in (*pgid=*) pg=1 ;; esac
+{
+echo "    1     0     1 /sbin/init"
+echo "  100     1   100 /usr/bin/anew-other-session"
 [ "$n" -gt 2 ] || exit 0
-echo " 4242     2 [kworker/0:1-events]"
-[ -z "${ZOMBIE:-}" ] || echo " 4243     1 [anew-zombie] <defunct>"
-[ -z "${FOREIGN:-}" ] || echo " 4244   100 anew-foreign --flag"
-[ -z "${ORPHANS:-}" ] || { echo " 4245     1 anew-orphan"; echo " 4246  4247 anew-child"; echo " 4247  9999 anew-parent-gone"; }
+echo " 4242     2     0 [kworker/0:1-events]"
+[ -z "${ZOMBIE:-}" ] || echo " 4243     1  4000 [anew-zombie] <defunct>"
+[ -z "${FOREIGN:-}" ] || echo " 4244   100   100 anew-foreign --flag"
+[ -z "${ORPHANS:-}" ] || { echo " 4245     1  4000 anew-orphan"; echo " 4246  4247  4000 anew-child"; echo " 4247  9999  4000 anew-parent-gone"; }
+[ -z "${SERVICE:-}" ] || echo " 4248     1  4248 /usr/libexec/anew-service"
+} | if [ "$pg" = 1 ]; then cat; else sed -E 's/^([[:blank:]]*[0-9]+[[:blank:]]+[0-9]+)[[:blank:]]+[0-9]+/\1/'; fi
 EOF2
 chmod +x "$TMP/fakeps/uname" "$TMP/fakeps/ps"
 conf 'unit [fast]: echo unit ran'
@@ -211,6 +229,29 @@ has "  survivor  4245  anew-orphan  (parent 1 init)" "an orphan handed to init i
 has "  survivor  4247  anew-parent-gone  (parent 9999 gone)" "a process whose parent is gone is a survivor"
 has "  survivor  4246  anew-child  (parent 4247 anew-parent-gone)" "a child of an orphan is a survivor too"
 has "  not from check  4244" "… while the other session's process stays not from check"
+fakeps SERVICE=1
+exits 1 "residue (Linux): an orphan under init that leads its own group is still check's"
+has "  survivor  4248  /usr/libexec/anew-service  (parent 1 init)" "… a daemon that setsid-detaches is caught on Linux"
+# fix 20261216-2: macOS — launchd starts services at any time (mdworker_shared, intents_helper),
+# each the leader of its own process group; what check leaves behind keeps check's group.
+mkdir -p "$TMP/fakedarwin"
+printf '#!/bin/sh\necho Darwin\n' > "$TMP/fakedarwin/uname"
+cp "$TMP/fakeps/ps" "$TMP/fakedarwin/ps"
+chmod +x "$TMP/fakedarwin/uname" "$TMP/fakedarwin/ps"
+fakedarwin() { rm -f "$TMP/fakedarwin/count"; run env PATH="$TMP/fakedarwin:$PATH" PSCOUNT="$TMP/fakedarwin/count" "$@" \
+                 ANEW_RESIDUE_SETTLE=1 ANEW_RESIDUE_MB=1000000 sh "$C/scripts/residue" --fast; }
+fakedarwin SERVICE=1
+exits 0 "residue (macOS): a service launchd starts during the run is not check's"
+has "  not from check  4248  /usr/libexec/anew-service  (parent 1 init)" "… listed as not from check, with its parent"
+has "0 survivor(s), 1 not from check" "… counted apart"; hasnt "kworker" "… kernel threads still never listed"
+fakedarwin SERVICE=1 ORPHANS=1
+exits 1 "residue (macOS): an orphan in another group is still check's"
+has "  survivor  4245  anew-orphan  (parent 1 init)" "… an orphan handed to launchd that keeps check's group is a survivor"
+has "  survivor  4247  anew-parent-gone  (parent 9999 gone)" "… a process whose parent is gone is a survivor"
+has "  survivor  4246  anew-child  (parent 4247 anew-parent-gone)" "… a child of an orphan is a survivor too"
+has "  not from check  4248" "… while the service stays not from check"
+fakedarwin ZOMBIE=1
+exits 1 "residue (macOS): a zombie is a survivor"
 # Memory is reported, never judged: a fake Darwin with vm_stat whose free pages halve after the
 # baseline drops ~3.9 GB, over a 512 MB tolerance, with nothing of check's left.
 mkdir -p "$TMP/fakemac"

@@ -314,7 +314,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 ### `scripts/residue`
 - **What it does:** the residue test (`docs/testing.md`, Resource hygiene) — runs check twice and
   names every process check left running, judged by its parent chain. What other sessions or the
-  OS started meanwhile is listed as `not from check` with its parent and never fails it. Memory
+  OS started meanwhile is listed as `not from check` with its parent and never fails it (on macOS
+  that includes a launchd orphan leading its own process group). Memory
   is reported, not judged (a drop over `ANEW_RESIDUE_MB` is marked informational). `--fast` tests
   the fast profile.
 - **When to use it:** at bootstrap and whenever `scripts/check.conf` changes (BUILD's Done), both
